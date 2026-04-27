@@ -102,10 +102,21 @@ st.markdown("""
 
 st.markdown('<div class="green-line"></div>', unsafe_allow_html=True)
 
-# --- PODZIAŁ NA ZAKŁADKI ---
-tab1, tab2 = st.tabs(["📝 Take the Quiz", "📊 Team Board"])
+# --- TAJNY TRYB ADMINA ---
+# Sprawdzamy, czy w linku jest ?admin=true
+is_admin = st.query_params.get("admin") == "true"
 
-with tab1:
+# Jeśli jesteś adminem, pokazujemy zakładki. Jeśli nie, tylko czysty kontener na quiz.
+if is_admin:
+    tab1, tab2 = st.tabs(["📝 Take the Quiz", "📊 Team Board"])
+    quiz_container = tab1
+    board_container = tab2
+else:
+    quiz_container = st.container()
+    board_container = None
+
+# --- CZĘŚĆ Z QUIZEM ---
+with quiz_container:
     st.write("Answer 5 quick questions and discover your digital commerce profile.")
     
     # Pole na imię
@@ -181,36 +192,37 @@ with tab1:
             </div>
             """, unsafe_allow_html=True)
 
-            st.success("✅ Result saved! Go to the 'Team Board' tab to see how you compare to the rest of the team.")
+            st.success("✅ Result saved! Hang tight, we will reveal the team results shortly.")
 
-
-with tab2:
-    st.subheader("👥 Team Personas Distribution")
-    
-    # Odczyt danych z pliku
-    df = pd.read_csv(RESULTS_FILE)
-    
-    if df.empty:
-        st.info("No results yet. Be the first to take the quiz!")
-    else:
-        # Przygotowanie danych do wykresu (zliczanie typów osobowości)
-        persona_counts = df["Persona"].value_counts().reset_index()
-        persona_counts.columns = ["Persona", "Count"]
+# --- CZĘŚĆ Z WYNIKAMI (TYLKO DLA ADMINA) ---
+if board_container is not None:
+    with board_container:
+        st.subheader("👥 Team Personas Distribution")
         
-        # Wykres słupkowy
-        st.bar_chart(data=persona_counts, x="Persona", y="Count", color=GREEN)
+        # Odczyt danych z pliku
+        df = pd.read_csv(RESULTS_FILE)
         
-        st.markdown("---")
-        st.subheader("📋 Leaderboard")
-        
-        # Tabela z wynikami (możemy ukryć kolumnę Score, jeśli ma to być niespodzianka)
-        st.dataframe(
-            df[["Name", "Persona"]],
-            use_container_width=True,
-            hide_index=True
-        )
-        
-        # Opcjonalny przycisk do resetowania wyników (przydatne przy testach)
-        if st.button("Clear Data (Admin)"):
-            pd.DataFrame(columns=["Name", "Score", "Persona"]).to_csv(RESULTS_FILE, index=False)
-            st.rerun()
+        if df.empty:
+            st.info("No results yet. Waiting for the team to take the quiz...")
+        else:
+            # Przygotowanie danych do wykresu (zliczanie typów osobowości)
+            persona_counts = df["Persona"].value_counts().reset_index()
+            persona_counts.columns = ["Persona", "Count"]
+            
+            # Wykres słupkowy
+            st.bar_chart(data=persona_counts, x="Persona", y="Count", color=GREEN)
+            
+            st.markdown("---")
+            st.subheader("📋 Leaderboard")
+            
+            # Tabela z wynikami
+            st.dataframe(
+                df[["Name", "Persona"]],
+                use_container_width=True,
+                hide_index=True
+            )
+            
+            # Przycisk do resetowania wyników (przydatne przy testach)
+            if st.button("Clear Data (Admin)"):
+                pd.DataFrame(columns=["Name", "Score", "Persona"]).to_csv(RESULTS_FILE, index=False)
+                st.rerun()
